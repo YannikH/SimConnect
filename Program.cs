@@ -37,6 +37,7 @@ namespace DCSBiosTRC
             };
             view.WebDataReceived += director.WebviewDataReceived;
             Application.Run(view);
+            director.Shutdown();
         }
     }
 }

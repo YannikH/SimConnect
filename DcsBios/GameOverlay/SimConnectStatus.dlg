@@ -1,0 +1,90 @@
+-- The SimConnect panel status window, loaded by Scripts\Hooks\SimConnectStatus.lua.
+-- Installed by SimConnect; installing again replaces this file. Version {{VERSION}}.
+dialog = {
+    ["type"] = "Window",
+    ["params"] = {
+        ["bounds"] = {
+            [1] = {
+                ["h"] = 120,
+                ["w"] = 380,
+                ["x"] = 0,
+                ["y"] = 0,
+            },
+        },
+        ["draggable"] = false,
+        ["enabled"] = true,
+        ["hasCursor"] = false,
+        ["lockFlow"] = false,
+        ["modal"] = false,
+        ["offscreen"] = false,
+        ["resizable"] = false,
+        ["zOrder"] = 112,
+        ["text"] = "SimConnect panels",
+    },
+    ["skin"] = {
+        ["params"] = {
+            ["name"] = "windowSkin",
+        },
+        ["skins"] = {
+            ["header"] = {
+                ["skinData"] = {
+                    ["params"] = {
+                        ["hasClose"] = false,
+                    },
+                },
+            },
+        },
+    },
+    ["children"] = {
+        ["Box"] = {
+            ["type"] = "Panel",
+            ["params"] = {
+                ["bounds"] = {
+                    ["h"] = 90,
+                    ["w"] = 380,
+                    ["x"] = 0,
+                    ["y"] = 0,
+                },
+                ["enabled"] = true,
+                ["text"] = "",
+                ["tooltip"] = "",
+                ["visible"] = true,
+                ["zindex"] = 0,
+            },
+            ["skin"] = {
+                ["params"] = {
+                    ["name"] = "panelSkin",
+                },
+            },
+            ["children"] = {
+                ["Text"] = {
+                    ["type"] = "EditBox",
+                    ["params"] = {
+                        ["acceptDecimalPoint"] = false,
+                        ["bounds"] = {
+                            ["h"] = 86,
+                            ["w"] = 372,
+                            ["x"] = 4,
+                            ["y"] = 2,
+                        },
+                        ["enabled"] = true,
+                        ["multiline"] = true,
+                        ["numeric"] = false,
+                        ["password"] = false,
+                        ["readOnly"] = true,
+                        ["text"] = "",
+                        ["textWrapping"] = false,
+                        ["tooltip"] = "",
+                        ["visible"] = true,
+                        ["zindex"] = 0,
+                    },
+                    ["skin"] = {
+                        ["params"] = {
+                            ["name"] = "editBoxNew",
+                        },
+                    },
+                },
+            },
+        },
+    },
+}

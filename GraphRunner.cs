@@ -14,13 +14,16 @@ namespace DCSBiosTRC
     public class GraphRunner
     {
         private static readonly TimeSpan UiPushInterval = TimeSpan.FromMilliseconds(100);
-        private const string ActiveGraphName = "active";
+        // Shown when the running graph's name is unknown (resumed from a version that did not store it).
+        private const string FallbackGraphName = "Running graph";
 
         private readonly TrcManager _manager;
         private readonly IFormulaEvaluator _formulaEvaluator;
         private readonly GraphStorage _storage;
         private readonly Action<string> _setNodeValues;
         private readonly string _activeGraphPath;
+        private readonly string _activeNamePath;
+        private string _activeGraphName = FallbackGraphName;
 
         // Read on the UDP thread, written on whatever thread handles Activate/Deactivate
         // (today: the WebView message thread) - volatile gives safe, lock-free visibility
@@ -44,6 +47,7 @@ namespace DCSBiosTRC
             string appDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DCSBiosTRC");
             Directory.CreateDirectory(appDataDir);
             _activeGraphPath = Path.Combine(appDataDir, "active-graph.json");
+            _activeNamePath = Path.Combine(appDataDir, "active-graph.name");
 
             listener.DataReceived += OnUdpDataReceived;
 
@@ -55,7 +59,8 @@ namespace DCSBiosTRC
             if (!File.Exists(_activeGraphPath)) return;
             try
             {
-                Activate(File.ReadAllText(_activeGraphPath));
+                string name = File.Exists(_activeNamePath) ? File.ReadAllText(_activeNamePath) : null;
+                Activate(File.ReadAllText(_activeGraphPath), name);
             }
             catch (Exception ex)
             {
@@ -63,7 +68,8 @@ namespace DCSBiosTRC
             }
         }
 
-        public void Activate(string graphJson)
+        // `name` is what the UI shows as running; null keeps the name already known.
+        public void Activate(string graphJson, string name = null)
         {
             CompiledGraph compiled;
             try
@@ -80,8 +86,11 @@ namespace DCSBiosTRC
 
             _compiledGraph = compiled;
             _activeGraphJson = graphJson;
+            if (!string.IsNullOrEmpty(name)) _activeGraphName = name;
 
             _storage.WriteGraphFile(_activeGraphPath, graphJson);
+            try { File.WriteAllText(_activeNamePath, _activeGraphName); }
+            catch (IOException ex) { Console.WriteLine($"Failed to store the active graph name: {ex.Message}"); }
 
             // Run once immediately so nodes with no live telemetry input (e.g. a bare
             // Math/Number feeding a gauge) still get set at least once.
@@ -101,16 +110,18 @@ namespace DCSBiosTRC
         {
             _compiledGraph = null;
             _activeGraphJson = null;
-            if (File.Exists(_activeGraphPath))
+            _activeGraphName = FallbackGraphName;
+            foreach (string path in new[] { _activeGraphPath, _activeNamePath })
             {
-                try { File.Delete(_activeGraphPath); }
+                if (!File.Exists(path)) continue;
+                try { File.Delete(path); }
                 catch (IOException ex) { Console.WriteLine($"Failed to delete active graph marker: {ex.Message}"); }
             }
         }
 
         public bool TryGetActiveGraph(out string name, out string json)
         {
-            name = ActiveGraphName;
+            name = _activeGraphName;
             json = _activeGraphJson;
             return _compiledGraph != null && json != null;
         }

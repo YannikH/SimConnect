@@ -38,6 +38,12 @@ namespace DcsBiosListener
         /// <summary>Raised once per complete frame (after the sync sequence).</summary>
         public event EventHandler FrameCompleted;
 
+        /// <summary>
+        /// Raised with every raw UDP packet, before it is parsed - for passing DCS's stream on
+        /// unchanged (the DCS-BIOS bridge to serial devices). Handlers must not block.
+        /// </summary>
+        public event Action<byte[]> PacketReceived;
+
         // ── Construction ──────────────────────────────────────────────────────
 
         public UdpListener(
@@ -98,9 +104,39 @@ namespace DcsBiosListener
                                           SocketOptionName.ReuseAddress, true);
             client.Client.Bind(new IPEndPoint(IPAddress.Any, _port));
             var mcastAddr = IPAddress.Parse(_multicastGroup);
-            client.JoinMulticastGroup(mcastAddr);
+
+            // Join on every interface: with VPNs or virtual adapters the default one is often the
+            // wrong one, and DCS's stream never arrives (same approach as DcsBiosDebug).
+            int joined = 0;
+            foreach (var local in LocalAddresses())
+            {
+                try
+                {
+                    client.Client.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.AddMembership, new MulticastOption(mcastAddr, local));
+                    joined++;
+                }
+                catch (SocketException) { }
+            }
+            if (joined == 0) client.JoinMulticastGroup(mcastAddr);
 
             return client;
+        }
+
+        private static List<IPAddress> LocalAddresses()
+        {
+            var list = new List<IPAddress> { IPAddress.Loopback };
+            try
+            {
+                foreach (var nic in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (nic.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
+                    foreach (var ua in nic.GetIPProperties().UnicastAddresses)
+                        if (ua.Address.AddressFamily == AddressFamily.InterNetwork && !list.Contains(ua.Address))
+                            list.Add(ua.Address);
+                }
+            }
+            catch (System.Net.NetworkInformation.NetworkInformationException) { }
+            return list;
         }
 
         private void ListenLoop(CancellationToken token)
@@ -124,6 +160,15 @@ namespace DcsBiosListener
                     {
                         Console.Error.WriteLine($"[DCS-BIOS] Receive error: {ex.Message}");
                         break;
+                    }
+
+                    try
+                    {
+                        PacketReceived?.Invoke(packet);
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.Error.WriteLine($"[DCS-BIOS] PacketReceived handler error: {ex.Message}");
                     }
 
                     try
